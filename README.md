@@ -21,8 +21,8 @@ Prayer times are computed by the [Aladhan API](https://aladhan.com) using:
 
 | Setting | Value |
 | --- | --- |
-| Method | University of Islamic Sciences, **Karachi** (`method=1`) — the South Asian standard |
-| Asr (madhab) | **Hanafi** (`school=1`) |
+| Method | University of Islamic Sciences, **Karachi** (`method=1`) |
+| Asr (madhab) | **Shafi'i / Standard** (`school=0`) — the madhab ACJU follows in Sri Lanka. Use `school=1` for the later Hanafi Asr. |
 | Default location | Colombo `6.9271, 79.8612` |
 | Timezone | `Asia/Colombo` |
 

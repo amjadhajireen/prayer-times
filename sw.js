@@ -1,5 +1,5 @@
 // Simple offline cache. Bump VERSION to force-update clients.
-const VERSION = 'salah-v1';
+const VERSION = 'salah-v2';
 const ASSETS = [
   './',
   './index.html',
