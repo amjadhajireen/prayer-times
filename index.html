@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Prayer Times</title>
+
+<!-- PWA / iOS home-screen -->
+<meta name="theme-color" content="#06231a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Salah" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+<link rel="icon" href="./icons/icon-192.png" />
+
+<style>
+  :root{
+    --bg-top:#0b3326; --bg-bot:#04190f;
+    --card:rgba(255,255,255,.05); --card-line:rgba(255,255,255,.08);
+    --ink:#f3f1e7; --muted:#9fc3b1; --accent:#f4d27a; --green:#39a877;
+    --next-bg:linear-gradient(135deg,#1f7a5a,#0f5a40);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(180deg,var(--bg-top),var(--bg-bot)) fixed;
+    min-height:100dvh;
+    padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 26px);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:440px;margin:0 auto;}
+
+  header{text-align:center;margin-bottom:18px;}
+  .loc{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);
+    background:var(--card);border:1px solid var(--card-line);padding:6px 12px;border-radius:999px;cursor:pointer;}
+  .loc:active{transform:scale(.97);}
+  h1{font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:14px 0 2px;}
+  .dates{font-size:13px;color:var(--muted);}
+  .hijri{color:var(--accent);}
+
+  .next{
+    margin:20px 0;padding:20px;border-radius:22px;background:var(--next-bg);
+    box-shadow:0 14px 40px -18px rgba(0,0,0,.7);position:relative;overflow:hidden;
+  }
+  .next:after{content:"";position:absolute;inset:0;background:radial-gradient(120px 120px at 85% -10%,rgba(255,255,255,.18),transparent);}
+  .next .label{font-size:12px;letter-spacing:.16em;text-transform:uppercase;opacity:.85;}
+  .next .name{font-size:30px;font-weight:700;margin:4px 0 2px;display:flex;align-items:baseline;gap:10px;}
+  .next .name .ar{font-size:22px;opacity:.85;font-weight:500;}
+  .next .time{font-size:18px;font-weight:600;}
+  .next .count{margin-top:10px;font-variant-numeric:tabular-nums;font-size:14px;opacity:.92;}
+
+  ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  li.row{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:15px 18px;border-radius:16px;background:var(--card);border:1px solid var(--card-line);
+  }
+  li.row.active{border-color:rgba(244,210,122,.5);background:rgba(244,210,122,.07);}
+  .pname{display:flex;flex-direction:column;}
+  .pname .en{font-size:17px;font-weight:600;}
+  .pname .ar{font-size:14px;color:var(--muted);margin-top:1px;}
+  .ptime{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;}
+  .row.sun{opacity:.62;}
+  .row.sun .ptime,.row.sun .en{font-weight:500;}
+
+  footer{margin-top:22px;text-align:center;font-size:11px;line-height:1.7;color:rgba(159,195,177,.65);}
+  footer a{color:inherit;}
+  .err{margin-top:16px;padding:12px 14px;border-radius:12px;background:rgba(220,90,80,.15);
+    border:1px solid rgba(220,90,80,.4);color:#ffd9d4;font-size:13px;text-align:center;display:none;}
+  .skeleton{animation:pulse 1.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:.45}50%{opacity:.85}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="loc" id="loc" role="button" tabindex="0">📍 <span id="locName">Colombo, Sri Lanka</span></div>
+    <h1>Prayer Times</h1>
+    <div class="dates"><span id="greg">—</span> · <span class="hijri" id="hijri">—</span></div>
+  </header>
+
+  <div class="next" id="nextCard">
+    <div class="label">Next Prayer</div>
+    <div class="name"><span id="nextName" class="skeleton">—</span> <span class="ar" id="nextAr"></span></div>
+    <div class="time" id="nextTime"></div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <ul class="list" id="list"></ul>
+
+  <div class="err" id="err"></div>
+
+  <footer>
+    Times by University of Islamic Sciences, Karachi (Hanafi) via
+    <a href="https://aladhan.com" target="_blank" rel="noopener">Aladhan</a>.<br/>
+    Verify against your local <strong>ACJU</strong> timetable. Add to Home Screen for app mode.
+  </footer>
+</div>
+
+<script>
+// ---- Config ----------------------------------------------------------------
+const DEFAULT = { lat: 6.9271, lng: 79.8612, name: "Colombo, Sri Lanka" };
+const METHOD = 1;   // University of Islamic Sciences, Karachi
+const SCHOOL = 1;   // Hanafi (Asr) — standard across Sri Lanka / South Asia
+const TZ = "Asia/Colombo";
+
+const PRAYERS = [
+  { key: "Fajr",    en: "Fajr",    ar: "الفجر" },
+  { key: "Sunrise", en: "Sunrise", ar: "الشروق", sun: true },
+  { key: "Dhuhr",   en: "Dhuhr",   ar: "الظهر" },
+  { key: "Asr",     en: "Asr",     ar: "العصر" },
+  { key: "Maghrib", en: "Maghrib", ar: "المغرب" },
+  { key: "Isha",    en: "Isha",    ar: "العشاء" }
+];
+
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+
+function loadLoc(){
+  try { return JSON.parse(localStorage.getItem("salah_loc")) || DEFAULT; }
+  catch { return DEFAULT; }
+}
+function saveLoc(l){ localStorage.setItem("salah_loc", JSON.stringify(l)); }
+
+// "HH:MM" (24h, in Colombo) -> Date object for `dayOffset` days from today.
+function toDate(hhmm, dayOffset){
+  const [h, m] = hhmm.split(":").map(Number);
+  const d = new Date();
+  d.setDate(d.getDate() + (dayOffset || 0));
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+function fmt12(hhmm){
+  let [h, m] = hhmm.split(":").map(Number);
+  const ap = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${pad(m)} ${ap}`;
+}
+
+async function fetchDay(loc, dayOffset){
+  const d = new Date();
+  d.setDate(d.getDate() + (dayOffset || 0));
+  const ds = `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+  const url = `https://api.aladhan.com/v1/timings/${ds}?latitude=${loc.lat}&longitude=${loc.lng}`
+            + `&method=${METHOD}&school=${SCHOOL}&timezonestring=${encodeURIComponent(TZ)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("API " + res.status);
+  const json = await res.json();
+  return json.data;
+}
+
+function render(today, tomorrow, loc){
+  $("locName").textContent = loc.name;
+  $("greg").textContent  = today.date.readable;
+  $("hijri").textContent = `${today.date.hijri.day} ${today.date.hijri.month.en} ${today.date.hijri.year} AH`;
+
+  const t = today.timings;        // values look like "05:12 (+0530)"
+  const clean = (v) => v.split(" ")[0];
+
+  // Build ordered prayer events (today + tomorrow's Fajr) to find "next".
+  const events = [];
+  PRAYERS.forEach((p) => events.push({ ...p, when: toDate(clean(t[p.key]), 0), raw: clean(t[p.key]) }));
+  const tFajr = clean(tomorrow.timings.Fajr);
+  events.push({ key: "Fajr", en: "Fajr", ar: "الفجر", when: toDate(tFajr, 1), raw: tFajr, tomorrow: true });
+
+  const now = new Date();
+  const next = events.find((e) => e.when > now) || events[events.length - 1];
+
+  // List (today only, includes Sunrise).
+  const list = $("list");
+  list.innerHTML = "";
+  PRAYERS.forEach((p) => {
+    const li = document.createElement("li");
+    li.className = "row" + (p.sun ? " sun" : "");
+    if (!p.sun && !next.tomorrow && next.key === p.key) li.classList.add("active");
+    li.innerHTML =
+      `<div class="pname"><span class="en">${p.en}</span><span class="ar">${p.ar}</span></div>
+       <div class="ptime">${fmt12(clean(t[p.key]))}</div>`;
+    list.appendChild(li);
+  });
+
+  // Next card.
+  $("nextName").classList.remove("skeleton");
+  $("nextName").textContent = next.en;
+  $("nextAr").textContent = next.ar;
+  $("nextTime").textContent = fmt12(next.raw) + (next.tomorrow ? " (tomorrow)" : "");
+
+  if (window._tick) clearInterval(window._tick);
+  const tickFn = () => {
+    const diff = next.when - new Date();
+    if (diff <= 0){ clearInterval(window._tick); start(); return; }
+    const hrs = Math.floor(diff / 3.6e6);
+    const min = Math.floor((diff % 3.6e6) / 6e4);
+    const sec = Math.floor((diff % 6e4) / 1000);
+    $("count").textContent = `in ${hrs}h ${pad(min)}m ${pad(sec)}s`;
+  };
+  tickFn();
+  window._tick = setInterval(tickFn, 1000);
+
+  // Cache for offline.
+  localStorage.setItem("salah_cache", JSON.stringify({ today, tomorrow, loc, ts: Date.now() }));
+}
+
+function showErr(msg){ const e = $("err"); e.textContent = msg; e.style.display = "block"; }
+
+async function start(){
+  const loc = loadLoc();
+  $("locName").textContent = loc.name;
+  $("err").style.display = "none";
+  try {
+    const [today, tomorrow] = await Promise.all([fetchDay(loc, 0), fetchDay(loc, 1)]);
+    render(today, tomorrow, loc);
+  } catch (err) {
+    const cached = JSON.parse(localStorage.getItem("salah_cache") || "null");
+    if (cached) {
+      render(cached.today, cached.tomorrow, cached.loc);
+      showErr("Offline — showing last saved times.");
+    } else {
+      showErr("Couldn’t load prayer times. Check your connection and reload.");
+    }
+  }
+}
+
+// Tap location chip -> use device GPS (with reverse name), or revert to Colombo.
+$("loc").addEventListener("click", () => {
+  if (!navigator.geolocation) return;
+  $("locName").textContent = "Locating…";
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      let name = `My location (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+      try {
+        const r = await fetch(`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lng}&method=${METHOD}&school=${SCHOOL}`);
+        const j = await r.json();
+        const tz = j.data.meta.timezone; if (tz) name = tz.split("/").pop().replace(/_/g, " ");
+      } catch {}
+      const loc = { lat, lng, name };
+      saveLoc(loc); start();
+    },
+    () => { saveLoc(DEFAULT); $("locName").textContent = DEFAULT.name; start(); },
+    { enableHighAccuracy: false, timeout: 8000 }
+  );
+});
+
+// Service worker (only works over http/https, not file://).
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+
+start();
+// Refresh after midnight roll-over.
+setInterval(() => { if (new Date().getHours() === 0 && new Date().getMinutes() === 0) start(); }, 60000);
+</script>
+</body>
+</html>
